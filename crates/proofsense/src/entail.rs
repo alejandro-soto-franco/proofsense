@@ -78,7 +78,7 @@ fn salient_tokens(s: &str) -> HashSet<String> {
 /// # Token rule
 ///
 /// Both `passage` and `machine_english` are tokenized into their
-/// [`salient_tokens`] sets (see that function's doc for the exact
+/// `salient_tokens` sets (see that function's doc for the exact
 /// normalisation). If the two sets share at least
 /// `min_shared_salient_tokens` tokens, `holds` is `true` for that direction;
 /// otherwise it is `false` (the stub has no way to detect contradiction
@@ -228,7 +228,7 @@ const ANTHROPIC_VERSION: &str = "2023-06-01";
 ///
 /// Rust has no official Anthropic SDK, so this speaks the Messages API
 /// directly over HTTP (`reqwest`, blocking). The call only happens when
-/// [`ENABLE_ENV_VAR`] is set; otherwise each direction's request returns
+/// `ENABLE_ENV_VAR` is set; otherwise each direction's request returns
 /// an error without making a request. This is what keeps `cargo test`
 /// fully offline: no test in this crate sets that env var, so this path
 /// is wired and compiled but never exercised.
@@ -250,10 +250,10 @@ pub struct LlmEntailment {
 
 impl LlmEntailment {
     /// Build an [`LlmEntailment`] from the environment: `endpoint` from
-    /// [`ENDPOINT_ENV_VAR`] (default [`DEFAULT_ENDPOINT`]), `model` from
-    /// [`MODEL_ENV_VAR`] (default [`DEFAULT_MODEL`]), `effort` from
-    /// [`EFFORT_ENV_VAR`] (default [`DEFAULT_EFFORT`]), and `api_key` from
-    /// [`API_KEY_ENV_VAR`] (required). This reads env vars but performs no
+    /// `ENDPOINT_ENV_VAR` (default `DEFAULT_ENDPOINT`), `model` from
+    /// `MODEL_ENV_VAR` (default `DEFAULT_MODEL`), `effort` from
+    /// `EFFORT_ENV_VAR` (default `DEFAULT_EFFORT`), and `api_key` from
+    /// `API_KEY_ENV_VAR` (required). This reads env vars but performs no
     /// network I/O.
     pub fn from_env() -> anyhow::Result<Self> {
         let api_key = env::var(API_KEY_ENV_VAR)
@@ -320,7 +320,7 @@ const PROMPT_TEMPLATE: &str = "You are a strict natural-language-inference judge
      consider whether the hypothesis entails the premise.\n\n\
      PREMISE:\n{premise}\n\nHYPOTHESIS:\n{hypothesis}\n";
 
-/// SHA-256 of [`PROMPT_TEMPLATE`], recorded in every report. A prompt change
+/// SHA-256 of `PROMPT_TEMPLATE`, recorded in every report. A prompt change
 /// changes verdicts, so it has to be visible in the provenance.
 pub static PROMPT_TEMPLATE_SHA256: std::sync::LazyLock<String> =
     std::sync::LazyLock::new(|| crate::hash::sha256_hex(PROMPT_TEMPLATE.as_bytes()));

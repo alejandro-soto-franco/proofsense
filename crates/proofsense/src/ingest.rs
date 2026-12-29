@@ -422,9 +422,9 @@ fn build_passage(locator: String, lines: &[&str]) -> Passage {
 
 /// Parse MinerU's Markdown export into section and statement passages.
 ///
-/// A section heading (see [`markdown_section_number`]) opens a section running
+/// A section heading (see `markdown_section_number`) opens a section running
 /// to the next heading. Every statement marker inside it (see
-/// [`markdown_statement_marker`]) additionally opens a statement passage,
+/// `markdown_statement_marker`) additionally opens a statement passage,
 /// running to the proof that discharges it, or to the next marker where there
 /// is no proof. The section passage is emitted before its statements, so
 /// resolving a section locator returns the section.
