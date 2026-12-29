@@ -82,14 +82,29 @@ fn normalise(locator: &str) -> String {
         .collect()
 }
 
-/// Resolve a citation `locator` (e.g. `"§6.3.1"`) to the first passage in
+/// Resolve a citation `locator` (e.g. `"§6.3.1"`) to a unique passage in
 /// `passages` whose locator normalises to the same token as `locator`
 /// (see the module-level normalisation rule). Iterates `passages` in
-/// order and returns the first structural match, or `None` if none match.
+/// order and returns a structural match only if exactly one exists.
 /// Deterministic: given the same inputs, always returns the same result.
 pub fn resolve<'a>(passages: &'a [Passage], locator: &str) -> Option<&'a Passage> {
+    resolve_checked(passages, locator).ok().flatten()
+}
+
+/// Fail closed on ambiguous or empty locator names.
+pub fn resolve_checked<'a>(
+    passages: &'a [Passage],
+    locator: &str,
+) -> anyhow::Result<Option<&'a Passage>> {
     let target = normalise(locator);
-    passages.iter().find(|p| normalise(&p.locator) == target)
+    anyhow::ensure!(!target.is_empty(), "empty citation locator");
+    let mut hits = passages.iter().filter(|p| normalise(&p.locator) == target);
+    let first = hits.next();
+    anyhow::ensure!(
+        hits.next().is_none(),
+        "ambiguous citation locator {locator:?}"
+    );
+    Ok(first.filter(|p| !p.text.trim().is_empty()))
 }
 
 #[cfg(test)]

@@ -7,13 +7,13 @@
 //! under unit test here.
 
 use anyhow::{bail, Context};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
 
 /// One declaration's extracted, delaborated info, as emitted by
 /// `lake exe proofsense-lean`. Field names match the Lean JSON keys exactly.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LeanDeclInfo {
     pub decl: String,
     pub type_pp: String,
@@ -73,5 +73,11 @@ pub fn extract_decl(
         .find(|line| !line.trim().is_empty())
         .with_context(|| format!("lake exe proofsense-lean produced no output for decl {decl}"))?;
 
-    parse_decl_info(last_line.trim())
+    let info = parse_decl_info(last_line.trim())?;
+    anyhow::ensure!(
+        info.decl == decl,
+        "Lean declaration identity mismatch: requested {decl:?}, received {:?}",
+        info.decl
+    );
+    Ok(info)
 }

@@ -1,10 +1,10 @@
 use proofsense::entail::{Entailment, RelationCheck};
-use proofsense::verdict::{Defect, Directional, Relation};
+use proofsense::verdict::{Directional, Relation};
 
 #[test]
 fn ingest_groups_section_passages() {
     let p = proofsense::ingest::load_passages(std::path::Path::new(
-        "tests/fixtures/evans-6-3-1.content_list.json",
+        "tests/fixtures/elliptic-synthetic.content_list.json",
     ))
     .unwrap();
     assert!(p.iter().any(|x| x.locator.contains("6.3.1")));
@@ -15,7 +15,7 @@ fn ingest_groups_section_passages() {
 #[test]
 fn resolve_section_locator() {
     let p = proofsense::ingest::load_passages(std::path::Path::new(
-        "tests/fixtures/evans-6-3-1.content_list.json",
+        "tests/fixtures/elliptic-synthetic.content_list.json",
     ))
     .unwrap();
     let hit = proofsense::locator::resolve(&p, "§6.3.1").expect("resolved");
@@ -93,12 +93,13 @@ fn end_to_end_stub_produces_a_symmetric_relation() {
     );
     assert!(
         matches!(
-            report.verdicts[0].relation,
+            report.verdicts[0].diagnostic_relation.unwrap(),
             Relation::Equivalent | Relation::Divergent
         ),
         "the stub cannot see a one-sided relation, got {}",
-        report.verdicts[0].relation
+        report.verdicts[0].diagnostic_relation.unwrap()
     );
+    assert_eq!(report.verdicts[0].relation, Relation::Undetermined);
 }
 
 #[test]
@@ -110,11 +111,14 @@ fn the_report_pins_what_was_read_and_what_judged() {
     )
     .unwrap();
 
-    assert_eq!(report.schema, "proofsense.report/1");
+    assert_eq!(report.schema, "proofsense.report/2");
+    assert_eq!(report.run.decl_info_origin, "captured_fixture");
+    assert!(report.run.subject.is_none());
+    assert!(report.run.lean_packages.is_empty());
     assert_eq!(report.judge.kind, "stub");
     assert_eq!(report.run.manifest_sha256.len(), 64);
     assert_eq!(report.sources.len(), 1);
-    assert_eq!(report.sources[0].id, "evans-2010");
+    assert_eq!(report.sources[0].id, "synthetic-elliptic-fixture");
     assert_eq!(report.sources[0].content_list_sha256.len(), 64);
     assert!(report.sources[0].passage_count >= 1);
     assert_eq!(
@@ -205,8 +209,9 @@ fn run_one_way(
 #[test]
 fn a_declaration_weaker_than_its_source_reports_understated() {
     let v = run_one_way(true, false);
-    assert_eq!(v.relation, Relation::DeclSpecialises);
-    assert_eq!(v.defect, Some(Defect::Understated));
+    assert_eq!(v.diagnostic_relation, Some(Relation::DeclSpecialises));
+    assert_eq!(v.relation, Relation::Undetermined);
+    assert_eq!(v.defect, None);
 }
 
 /// The mirror case. Together these two pin the direction wiring in lib.rs,
@@ -214,8 +219,9 @@ fn a_declaration_weaker_than_its_source_reports_understated() {
 #[test]
 fn a_declaration_stronger_than_its_source_reports_overclaimed() {
     let v = run_one_way(false, true);
-    assert_eq!(v.relation, Relation::DeclExceeds);
-    assert_eq!(v.defect, Some(Defect::Overclaimed));
+    assert_eq!(v.diagnostic_relation, Some(Relation::DeclExceeds));
+    assert_eq!(v.relation, Relation::Undetermined);
+    assert_eq!(v.defect, None);
 }
 
 /// A `Prop` hypothesis the statement actually uses must be *bound* in the

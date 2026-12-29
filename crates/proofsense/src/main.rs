@@ -4,6 +4,7 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(
     name = "proofsense",
+    version,
     about = "Proof-linting against reviewable literature"
 )]
 struct Cli {
@@ -26,7 +27,7 @@ enum Cmd {
 
         /// Bypass spawning the Lean exe: parse a captured LeanDeclInfo JSON
         /// file (as emitted by `lake exe proofsense-lean`) instead, for
-        /// every warrant in the manifest.
+        /// its matching warrant. Requires --stub; never promotes evidence.
         #[arg(long, value_name = "FILE")]
         lean_info: Option<PathBuf>,
 
@@ -34,6 +35,10 @@ enum Cmd {
         /// `lake exe proofsense-lean` when --lean-info is not given.
         #[arg(long, default_value = "lean")]
         lean_dir: PathBuf,
+
+        /// Emit only the versioned JSON report (no human-readable prelude).
+        #[arg(long)]
+        json_only: bool,
     },
 
     /// Resolve every warrant's locator and report what it hit, without
@@ -54,11 +59,14 @@ fn main() -> anyhow::Result<()> {
             stub,
             lean_info,
             lean_dir,
+            json_only,
         } => {
             let report = proofsense::run_check(&manifest, lean_info.as_deref(), &lean_dir, stub)?;
-            println!("{}", proofsense::report::render_header(&report));
-            for v in &report.verdicts {
-                println!("{}", proofsense::verdict::render_report(v));
+            if !json_only {
+                println!("{}", proofsense::report::render_header(&report));
+                for v in &report.verdicts {
+                    println!("{}", proofsense::verdict::render_report(v));
+                }
             }
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(())

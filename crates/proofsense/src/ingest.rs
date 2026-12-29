@@ -86,10 +86,22 @@ impl SourceFormat {
 
 /// Load a source, dispatching on file extension, and report which parser ran.
 pub fn load_source(path: &Path) -> anyhow::Result<(Vec<Passage>, SourceFormat)> {
+    let bytes =
+        std::fs::read(path).with_context(|| format!("reading source {}", path.display()))?;
+    parse_source_bytes(path, &bytes)
+}
+
+/// Parse the exact byte snapshot supplied by the caller; no second read.
+pub fn parse_source_bytes(
+    path: &Path,
+    bytes: &[u8],
+) -> anyhow::Result<(Vec<Passage>, SourceFormat)> {
+    let raw = std::str::from_utf8(bytes)
+        .with_context(|| format!("source is not UTF-8: {}", path.display()))?;
     let format = SourceFormat::of_path(path);
     let passages = match format {
-        SourceFormat::ContentList => load_passages(path)?,
-        SourceFormat::Markdown => load_passages_markdown(path)?,
+        SourceFormat::ContentList => parse_content_list(path, raw)?,
+        SourceFormat::Markdown => parse_markdown(raw),
     };
     Ok((passages, format))
 }
@@ -139,7 +151,11 @@ fn leading_section_number(text: &str) -> Option<String> {
 pub fn load_passages(content_list: &Path) -> anyhow::Result<Vec<Passage>> {
     let raw = std::fs::read_to_string(content_list)
         .with_context(|| format!("reading content_list {}", content_list.display()))?;
-    let blocks: Vec<Block> = serde_json::from_str(&raw)
+    parse_content_list(content_list, &raw)
+}
+
+fn parse_content_list(content_list: &Path, raw: &str) -> anyhow::Result<Vec<Passage>> {
+    let blocks: Vec<Block> = serde_json::from_str(raw)
         .with_context(|| format!("parsing content_list JSON {}", content_list.display()))?;
 
     let mut passages: Vec<Passage> = Vec::new();

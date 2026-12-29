@@ -7,7 +7,7 @@
 //! per-source provenance. The one-sided cases are exercised against the real
 //! judge in the private Evans set, which does not run in CI.
 
-use proofsense::verdict::{Defect, Relation, TrustRung};
+use proofsense::verdict::{Relation, TrustRung};
 use std::path::Path;
 
 fn run(manifest: &str, lean_info: &str) -> proofsense::report::Report {
@@ -20,21 +20,23 @@ fn run(manifest: &str, lean_info: &str) -> proofsense::report::Report {
 }
 
 #[test]
-fn a_matching_statement_reaches_entailed() {
+fn a_matching_stub_statement_never_reaches_entailed() {
     let report = run("synthetic-manifest.json", "equivalent.leaninfo.json");
     let v = &report.verdicts[0];
-    assert_eq!(v.relation, Relation::Equivalent);
-    assert_eq!(v.trust_rung, TrustRung::Entailed);
+    assert_eq!(v.diagnostic_relation, Some(Relation::Equivalent));
+    assert_eq!(v.relation, Relation::Undetermined);
+    assert_eq!(v.trust_rung, TrustRung::Targeted);
     assert!(v.defect.is_none());
 }
 
 #[test]
-fn a_different_theorem_is_divergent_and_unsupported() {
+fn a_different_stub_statement_is_diagnostic_only() {
     let report = run("synthetic-manifest.json", "divergent.leaninfo.json");
     let v = &report.verdicts[0];
-    assert_eq!(v.relation, Relation::Divergent);
+    assert_eq!(v.diagnostic_relation, Some(Relation::Divergent));
+    assert_eq!(v.relation, Relation::Undetermined);
     assert_eq!(v.trust_rung, TrustRung::Targeted);
-    assert_eq!(v.defect, Some(Defect::Unsupported));
+    assert_eq!(v.defect, None);
 }
 
 /// The two one-sided fixtures exist because P2 perturbs them and the private
@@ -50,7 +52,7 @@ fn the_stub_cannot_see_a_one_sided_relation() {
         let report = run("synthetic-manifest.json", fixture);
         assert!(
             !matches!(
-                report.verdicts[0].relation,
+                report.verdicts[0].diagnostic_relation.unwrap(),
                 Relation::DeclSpecialises | Relation::DeclExceeds
             ),
             "the symmetric stub reported a one-sided relation on {fixture}"
@@ -67,6 +69,7 @@ fn an_unresolved_locator_is_bare_and_has_no_directions() {
     );
     let v = &report.verdicts[0];
     assert_eq!(v.trust_rung, TrustRung::Bare);
+    assert_eq!(report.run.judge_checks, 0);
     assert!(v.defect.is_none());
     assert!(v.source_entails_decl.is_none());
     assert!(v.passage_sha256.is_none());

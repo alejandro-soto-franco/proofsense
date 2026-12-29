@@ -1,0 +1,7 @@
+[
+  {"type":"text","text":"6.3.1 Synthetic interior estimates","text_level":1},
+  {"type":"text","text":"THEOREM 1. This is an invented fixture for exercising locator and directional-answer wiring, not an extract or claim about a published source. For an elliptic model let u be a weak solution on an open domain. On a compact interior subdomain an assumed estimate controls second weak derivatives in L^2 by the data and the H^1 norm."},
+  {"type":"equation","text":"$$ E(K,u) ≤ C(K)(D(u)+N(u)) $$"},
+  {"type":"text","text":"6.3.2 Synthetic boundary estimates","text_level":1},
+  {"type":"text","text":"An independent synthetic body for a different locator."}
+]

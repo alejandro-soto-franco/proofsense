@@ -8,7 +8,7 @@ establishes nothing about whether that statement is the theorem the author says
 it is, and that second link is where a formalisation goes wrong: a hypothesis
 silently strengthened, a step citing a lemma the source never states, or an
 inequality with the wrong direction. Lean answers "does this typecheck".
-proofsense answers "is this the result the cited literature proves".
+proofsense records reviewable evidence about whether the cited literature supports the claim. An evidence-grade relation is not a kernel proof.
 
 ## Separating the generator from the judge
 
@@ -23,8 +23,8 @@ The English rendering of a declaration is produced by `verbalizeType : Expr →
 MetaM String`, a deterministic fold over the declaration's own type expression
 inside `MetaM`. One canonical reading per head symbol, drawn from a small trusted
 reading table. Any subterm no rule matches is rendered verbatim through
-`ppExpr`. The fold is therefore total: it degrades to less English, never to a different
-claim. It is pure metaprogramming, with no network and no model involved.
+`ppExpr`. Unmatched subterms fall back to Lean's pretty printer. The resulting English is
+mechanically generated; semantic equivalence to the type is not itself proved. It is pure metaprogramming, with no network and no model involved.
 
 The fold keeps every binder to which the statement refers. A `Prop` hypothesis
 reads as an implication only when the body does not mention it; when the body
@@ -172,7 +172,7 @@ review. It does not certify correctness.
 
 ## Report
 
-A run returns a `proofsense.report/1` document, not a list of verdicts.
+A run returns a `proofsense.report/2` document, not a list of verdicts.
 It pins what was read and what judged it:
 
 - the SHA-256 of the manifest bytes;
@@ -184,23 +184,27 @@ It pins what was read and what judged it:
 - the judge: kind, model, effort, confidence floor, and the SHA-256 of the prompt
   template, since a prompt change alters verdicts and has to be visible.
 
-The judge block is filled in by whichever backend ran. A report therefore cannot
-describe a judge that never ran. A stub run records no model, effort or prompt
-hash at all.
+The judge block identifies the configured backend using its own metadata;
+`run.judge_checks` records the number of completed backend checks. This is not
+an authenticated execution attestation. A stub records no model, effort or
+prompt hash.
 
 Signing is out of scope. A detached signature over the document needs no schema
 change.
 
 ## Trusted computing base
 
-Results are only as good as three components proofsense does not itself verify:
+Results are only as good as components proofsense does not itself verify:
 
 - The reading table: its coverage, and its transcription of the source.
 - MinerU OCR fidelity: the accuracy of the ingest step that produces the
   reading table from source documents.
 - The entailment judge: the model or procedure deciding each direction.
+- The imported Lean environment and the semantic faithfulness of the rendering.
+  The extractor reports axioms and `sorryAx` dependencies, not a fresh kernel
+  recheck of every imported declaration.
 
-A false negative or false positive in any of the three propagates into
+A false negative or false positive in any of these propagates into
 proofsense's output.
 
 ## Requirements
@@ -218,11 +222,19 @@ subject's statements move.
 
 `--lean-info decl.json` is the one route that needs no Lean toolchain. It reads
 a declaration record captured earlier by whoever did have Lean available, as
-emitted by `lake exe proofsense-lean`.
+emitted by `lake exe proofsense-lean`. This route requires `--stub` and is
+explicitly diagnostic; it does not call a live judge.
 
-`--stub` is a separate axis: it selects the deterministic lexical judge over the
-LLM one. It removes the need for the network and the API key, and has no bearing on
+`--stub` selects the deterministic lexical test double rather than the
+LLM judge. It removes the need for the network and the API key, and has no bearing on
 whether Lean is spawned.
+
+## Installation
+
+`cargo install proofsense --version 0.2.0` installs the native CLI. The
+qualified Linux binary is also available from the release assets. A full live
+statement check still requires a separately configured Lean project; locator
+resolution and captured-fixture smoke tests need no Lean or model service.
 
 ## Usage
 
@@ -342,3 +354,30 @@ this code path.
 ## Licence
 
 Apache-2.0.
+
+## Evidence admission (0.2.0)
+
+The native core now rejects ambiguous locators and duplicate source identities,
+matches captured or live declaration names to the actual warrant, and hashes
+each original declaration-info record. Sources are parsed from the same bytes
+that are hashed. In fixture mode the report never claims live Lean provenance.
+The report schema is now `proofsense.report/2` and retains the original
+pretty-printed Lean type together with its generated rendering.
+
+The lexical stub is **diagnostic only**: raw directional answers and their
+diagnostic relation can be inspected, but the evidence relation remains
+`undetermined` and cannot yield `Entailed` or a positive defect. Captured
+declaration fixtures require `--stub`; no live model call is allowed with a
+fixture. Only the live-Lean/live-judge path is eligible for evidence-grade
+labels. Confidence outside its valid interval, nonterminal or malformed
+responses, and absent/multiple response texts are rejected or abstain, not
+silently promoted. Neither the evidence-grade relation nor the reported
+Lake metadata proves theorem equivalence.
+
+The release qualifies the Rust native core, source parsing and finite verdict
+contract offline; the Lean bridge is exercised separately on small Lean-core
+fixtures without rebuilding Mathlib. It does **not** recompile the pinned
+Mathlib/Lean subject or validate a live model judge. Private copyrighted corpora remain excluded.
+The packaged citation fixture is synthetic.
+
+Use `proofsense check --json-only ...` to consume the versioned report without the human-readable prelude.

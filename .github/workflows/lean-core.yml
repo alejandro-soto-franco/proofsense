@@ -1,0 +1,32 @@
+name: Lean core bridge
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lean/ProofsenseLean/**'
+      - 'certification/**'
+      - 'crates/proofsense/src/lean.rs'
+      - '.github/workflows/lean-core.yml'
+  pull_request:
+    paths:
+      - 'lean/ProofsenseLean/**'
+      - 'certification/**'
+      - 'crates/proofsense/src/lean.rs'
+      - '.github/workflows/lean-core.yml'
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Pinned Lean core, without Mathlib
+        run: |
+          curl -fsSL https://github.com/leanprover/lean4/releases/download/v4.31.0-rc1/lean-4.31.0-rc1-linux.tar.zst -o /tmp/lean.tar.zst
+          echo '055f1780f20f9774bbe270d5d4cf7561fb26ee6734c0917ba6cfb867e33cb99e  /tmp/lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf /tmp/lean.tar.zst -C /tmp
+          echo '/tmp/lean-4.31.0-rc1-linux/bin' >> "$GITHUB_PATH"
+      - run: cargo build --locked -p proofsense
+      - run: PROOFSENSE_BIN="$PWD/target/debug/proofsense" certification/lean-core-smoke.sh /tmp/core-receipt

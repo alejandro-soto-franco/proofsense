@@ -332,7 +332,7 @@ fn build_prompt(premise: &str, hypothesis: &str) -> String {
 }
 
 /// The reply schema. Structured-output schemas do not support numerical
-/// constraints, so `confidence` carries no bounds and is clamped on receipt.
+/// constraints, so `confidence` carries no schema bounds and invalid values are rejected on receipt.
 fn reply_schema() -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -452,11 +452,24 @@ fn directional_from_response(parsed: MessagesResponse) -> anyhow::Result<Directi
         );
     }
 
-    let text_block = parsed
+    anyhow::ensure!(
+        matches!(
+            parsed.stop_reason.as_deref(),
+            Some("end_turn" | "stop_sequence")
+        ),
+        "LlmEntailment: missing or nonterminal stop reason"
+    );
+    let mut texts = parsed
         .content
         .into_iter()
-        .find(|b| b.block_type == "text")
+        .filter(|b| b.block_type == "text");
+    let text_block = texts
+        .next()
         .context("LlmEntailment: response had no text content block")?;
+    anyhow::ensure!(
+        texts.next().is_none(),
+        "LlmEntailment: multiple text content blocks"
+    );
 
     let reply: DirectionalReply =
         serde_json::from_str(text_block.text.trim()).with_context(|| {
@@ -466,9 +479,17 @@ fn directional_from_response(parsed: MessagesResponse) -> anyhow::Result<Directi
             )
         })?;
 
+    anyhow::ensure!(
+        reply.confidence.is_finite() && (0.0..=1.0).contains(&reply.confidence),
+        "judge confidence outside [0,1]"
+    );
+    anyhow::ensure!(
+        !reply.rationale.trim().is_empty(),
+        "judge rationale is empty"
+    );
     Ok(Directional {
         holds: reply.holds,
-        confidence: reply.confidence.clamp(0.0, 1.0),
+        confidence: reply.confidence,
         rationale: reply.rationale,
     })
 }
@@ -574,7 +595,7 @@ mod tests {
     }
 
     /// Numerical constraints are not supported in structured-output schemas,
-    /// so the schema carries no bounds on confidence and the client clamps.
+    /// so the schema carries no bounds on confidence and the client rejects invalid values.
     #[test]
     fn confidence_schema_carries_no_numeric_bounds() {
         let body = serde_json::to_value(build_request("m", "high", "p", "h")).unwrap();
@@ -595,11 +616,24 @@ mod tests {
     }
 
     #[test]
-    fn confidence_is_clamped_into_the_unit_interval() {
+    fn confidence_outside_unit_interval_is_rejected() {
         let raw = r#"{"content":[{"type":"text","text":"{\"holds\":true,\"confidence\":1.4,\"rationale\":\"r\"}"}],"stop_reason":"end_turn"}"#;
         let parsed: MessagesResponse = serde_json::from_str(raw).unwrap();
-        let d = directional_from_response(parsed).unwrap();
-        assert_eq!(d.confidence, 1.0);
+        assert!(directional_from_response(parsed).is_err());
+    }
+
+    #[test]
+    fn nonterminal_and_ambiguous_replies_are_not_evidence() {
+        let text = serde_json::json!({"type":"text","text":"{\"holds\":true,\"confidence\":1.0,\"rationale\":\"fixture\"}"});
+        for response in [
+            serde_json::json!({"content":[text.clone()],"stop_reason":"tool_use"}),
+            serde_json::json!({"content":[text.clone()]}),
+            serde_json::json!({"content":[text.clone(),text.clone()],"stop_reason":"end_turn"}),
+            serde_json::json!({"content":[{"type":"text","text":"{\"holds\":true,\"confidence\":1.0,\"rationale\":\" \"}"}],"stop_reason":"end_turn"}),
+        ] {
+            let parsed: MessagesResponse = serde_json::from_value(response).unwrap();
+            assert!(directional_from_response(parsed).is_err());
+        }
     }
 
     #[test]

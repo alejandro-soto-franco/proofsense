@@ -1,1 +1,9 @@
-{"decl":"Synthetic.divergent","type_pp":"…","type_english":"for all n : ℕ, if n is prime and n exceeds two, then n is odd","axioms":["propext"],"sorry_free":true}
+{
+  "decl": "Synthetic.decl",
+  "type_pp": "…",
+  "type_english": "for all n : ℕ, if n is prime and n exceeds two, then n is odd",
+  "axioms": [
+    "propext"
+  ],
+  "sorry_free": true
+}

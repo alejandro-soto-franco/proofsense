@@ -12,7 +12,7 @@ use std::path::Path;
 
 /// The report schema identifier. Bump the version on any breaking change to
 /// the shape below.
-pub const SCHEMA: &str = "proofsense.report/1";
+pub const SCHEMA: &str = "proofsense.report/2";
 
 /// One Lean package and its pinned revision.
 #[derive(Debug, Clone, Serialize)]
@@ -26,6 +26,10 @@ pub struct LeanPackage {
 pub struct RunInfo {
     /// SHA-256 of the manifest file's bytes.
     pub manifest_sha256: String,
+    /// Number of completed backend check invocations (two directional answers each).
+    pub judge_checks: usize,
+    /// Captured fixture or live Lean bridge. Metadata never attests a fixture.
+    pub decl_info_origin: &'static str,
     /// Contents of `lean-toolchain`, when the Lake project is present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lean_toolchain: Option<String>,
@@ -91,16 +95,19 @@ pub fn render_header(report: &Report) -> String {
          manifest: {manifest_sha256}\n\
          subject: {subject}\n\
          toolchain: {toolchain}\n\
-         judge: {kind} model={model} effort={effort} floor={floor:.2}\n",
+         declaration info: {origin}\n\
+         judge: {kind} model={model} effort={effort} floor={floor:.2} checks={checks}\n",
         version = report.proofsense_version,
         schema = report.schema,
         manifest_sha256 = report.run.manifest_sha256,
         subject = subject,
         toolchain = report.run.lean_toolchain.as_deref().unwrap_or("unknown"),
+        origin = report.run.decl_info_origin,
         kind = report.judge.kind,
         model = model,
         effort = effort,
         floor = report.judge.confidence_floor,
+        checks = report.run.judge_checks,
     )
 }
 
@@ -212,6 +219,8 @@ mod tests {
             proofsense_version: env!("CARGO_PKG_VERSION"),
             run: RunInfo {
                 manifest_sha256: "9f2a".to_string(),
+                judge_checks: 0,
+                decl_info_origin: "captured_fixture",
                 lean_toolchain: None,
                 subject: None,
                 lean_packages: Vec::new(),
@@ -231,7 +240,7 @@ mod tests {
     #[test]
     fn the_schema_and_version_are_stamped() {
         let json = serde_json::to_value(sample_report()).unwrap();
-        assert_eq!(json["schema"], "proofsense.report/1");
+        assert_eq!(json["schema"], "proofsense.report/2");
         assert_eq!(json["proofsense_version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(json["judge"]["kind"], "stub");
         assert!(json["judge"].get("model").is_none());
@@ -240,7 +249,7 @@ mod tests {
     #[test]
     fn the_header_names_the_judge_and_what_it_read() {
         let text = render_header(&sample_report());
-        assert!(text.contains("proofsense.report/1"));
+        assert!(text.contains("proofsense.report/2"));
         assert!(text.contains("9f2a"));
         assert!(text.contains("judge: stub"));
         assert!(text.contains("floor=0.00"));

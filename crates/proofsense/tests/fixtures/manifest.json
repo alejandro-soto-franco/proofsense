@@ -4,14 +4,14 @@
   ],
   "sources": [
     {
-      "id": "evans-2010",
-      "content_list": "evans-6-3-1.content_list.json"
+      "id": "synthetic-elliptic-fixture",
+      "content_list": "elliptic-synthetic.content_list.json"
     }
   ],
   "warrants": [
     {
       "decl": "EllipticPdes.Regularity.interior_H2_estimate",
-      "source_id": "evans-2010",
+      "source_id": "synthetic-elliptic-fixture",
       "locator": "\u00a76.3.1"
     }
   ]

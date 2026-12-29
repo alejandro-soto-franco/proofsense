@@ -141,7 +141,16 @@ impl Relation {
         decl_entails_source: &Directional,
         floor: f32,
     ) -> Relation {
-        if source_entails_decl.confidence < floor || decl_entails_source.confidence < floor {
+        if ![
+            floor,
+            source_entails_decl.confidence,
+            decl_entails_source.confidence,
+        ]
+        .iter()
+        .all(|x| x.is_finite() && (0.0..=1.0).contains(x))
+            || source_entails_decl.confidence < floor
+            || decl_entails_source.confidence < floor
+        {
             return Relation::Undetermined;
         }
         match (source_entails_decl.holds, decl_entails_source.holds) {
@@ -219,6 +228,10 @@ pub struct Verdict {
     pub claim: Claim,
     /// How the declaration stands to the cited passage.
     pub relation: Relation,
+    /// A relation from an offline test double or unverified captured declaration.
+    /// It is diagnostic only and must not elevate the evidence rung.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagnostic_relation: Option<Relation>,
     /// This warrant's rung in the obligation lattice.
     pub trust_rung: TrustRung,
     /// A positive finding, when there is one.
@@ -239,9 +252,13 @@ pub struct Verdict {
     /// SHA-256 of the resolved passage text. Absent when nothing resolved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub passage_sha256: Option<String>,
-    /// The deterministic, faithful-by-construction English rendering of the
-    /// Lean declaration's type.
+    /// The mechanically generated rendering of the Lean declaration's type.
+    /// Retain the original pretty type for review; semantic equivalence is not proved.
     pub machine_english: String,
+    /// Original pretty-printed Lean type for independent review.
+    pub lean_type_pp: String,
+    /// SHA-256 of canonical JSON of the declaration-info fields.
+    pub decl_info_sha256: String,
     /// The resolved passage text the claim was checked against.
     pub target_passage: String,
     /// Function spaces each side names, and how they differ.
@@ -257,6 +274,10 @@ pub struct Verdict {
 
 /// Render a [`Verdict`] as human-readable CLI text.
 pub fn render_report(v: &Verdict) -> String {
+    let diagnostic = v
+        .diagnostic_relation
+        .map(|r| format!("\ndiagnostic relation (no evidence): {r}"))
+        .unwrap_or_default();
     let defect = match v.defect {
         Some(d) => format!("\ndefect: {d}"),
         None => String::new(),
@@ -286,7 +307,7 @@ pub fn render_report(v: &Verdict) -> String {
          source: {source_id} ({locator})\n\
          claim: {claim}\n\
          relation: {relation}\n\
-         trust rung: {trust_rung}{defect}{spaces}{directions}\n\
+         trust rung: {trust_rung}{defect}{spaces}{directions}{diagnostic}\n\
          \n\
          machine english:\n  {machine_english}\n\
          \n\
@@ -327,6 +348,7 @@ mod tests {
             locator: "§6.3.1".to_string(),
             claim: Claim::Formalises,
             relation: Relation::DeclSpecialises,
+            diagnostic_relation: None,
             trust_rung: TrustRung::Targeted,
             defect: Some(Defect::Understated),
             source_entails_decl: Some(dir(true, 0.94)),
@@ -335,6 +357,8 @@ mod tests {
             sorry_free: true,
             passage_sha256: Some("a1c9".to_string()),
             machine_english: "the machine english".to_string(),
+            lean_type_pp: "True".to_string(),
+            decl_info_sha256: "test".to_string(),
             target_passage: "the passage text".to_string(),
             spaces: None,
         }
