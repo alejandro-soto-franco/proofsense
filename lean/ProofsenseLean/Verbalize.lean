@@ -45,7 +45,7 @@ partial def verbalizeType (e : Expr) : MetaM String := do
       withLocalDecl n bi dom fun x => do
         let d ← verbalizeType dom
         let b ← verbalizeType (body.instantiate1 x)
-        return s!"if {d}, then {b}"
+        return s!"(if {d}, then {b})"
     else
       withLocalDecl n bi dom fun x => do
         let dS ← if ← isProp dom then verbalizeType dom else pp dom
@@ -60,11 +60,11 @@ partial def verbalizeType (e : Expr) : MetaM String := do
         let tS ← pp t
         let bS ← verbalizeType (b.instantiate1 x)
         return s!"there exists {n.eraseMacroScopes} : {tS} such that {bS}"
-    -- Propositional connectives (all Lean core).
-    | ``And, #[a, b] => return s!"{← verbalizeType a} and {← verbalizeType b}"
-    | ``Or,  #[a, b] => return s!"{← verbalizeType a} or {← verbalizeType b}"
-    | ``Iff, #[a, b] => return s!"{← verbalizeType a} if and only if {← verbalizeType b}"
-    | ``Not, #[a]    => return s!"it is not the case that {← verbalizeType a}"
+    -- Delimit both sides of nested connectives so scope survives rendering.
+    | ``And, #[a, b] => return s!"({← verbalizeType a} and {← verbalizeType b})"
+    | ``Or,  #[a, b] => return s!"({← verbalizeType a} or {← verbalizeType b})"
+    | ``Iff, #[a, b] => return s!"({← verbalizeType a} if and only if {← verbalizeType b})"
+    | ``Not, #[a]    => return s!"(it is not the case that {← verbalizeType a})"
     -- (In)equalities and order (all Lean core).
     | ``Eq,    #[_, a, b]    => return s!"{← verbalizeType a} equals {← verbalizeType b}"
     | ``LE.le, #[_, _, a, b] => return s!"{← verbalizeType a} is at most {← verbalizeType b}"

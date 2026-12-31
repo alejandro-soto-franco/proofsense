@@ -24,7 +24,7 @@ EOF
 cd "$work"
 lean --version > "$out/lean-version.txt"
 lake build
-for n in identity usedHypothesis simpleAnd usesAxiom usesSorry; do
+for n in identity usedHypothesis simpleAnd outer inner separates mixed usesAxiom usesSorry; do
     lake exe proofsense-lean --decl "CoreFixture.$n" --imports CoreFixture > "$out/$n.json"
 done
 python - "$out" <<'PY'
@@ -35,17 +35,24 @@ def get(name):
     d=json.loads((p/(name+".json")).read_text())
     assert d["decl"]=="CoreFixture."+name and d["type_pp"] and d["type_english"]
     return d
-for n in ("identity","usedHypothesis","simpleAnd"):
+for n in ("identity","usedHypothesis","simpleAnd","outer","inner","separates","mixed"):
     d=get(n);assert d["sorry_free"] and "sorryAx" not in d["axioms"]
 used=get("usedHypothesis")
 assert used["type_english"]=="for all P : Prop, for all h : P, h equals h"
 assert get("identity")["type_english"]=="for all n : Nat, n equals n"
-assert get("simpleAnd")["type_english"]=="for all P : Prop, for all Q : Prop, if P and Q, then P"
+assert get("simpleAnd")["type_english"]=="for all P : Prop, for all Q : Prop, (if (P and Q), then P)"
+outer,inner=get("outer"),get("inner")
+assert outer["type_pp"] != inner["type_pp"]
+assert outer["type_english"] != inner["type_english"]
+assert outer["type_english"].endswith("then ((if P, then Q) and R))")
+assert inner["type_english"].endswith("then (if P, then (Q and R)))")
+assert "((P or Q) and R) if and only if ((P or Q) and R)" in get("mixed")["type_english"]
+assert not get("separates")["axioms"]
 ax=get("usesAxiom")
 assert ax["sorry_free"] and "CoreFixture.unwarranted" in ax["axioms"]
 bad=get("usesSorry")
 assert not bad["sorry_free"] and "sorryAx" in bad["axioms"]
-print("Lean core bridge: five actual declarations, bound dependent hypothesis, custom axiom and sorryAx detected.")
+print("Lean core bridge: nine actual declarations, bound dependent hypothesis, custom axiom and sorryAx detected.")
 PY
 if lake exe proofsense-lean --decl CoreFixture.doesNotExist --imports CoreFixture > "$out/missing.log" 2>&1; then
     echo "missing declaration unexpectedly accepted"; exit 1

@@ -231,7 +231,7 @@ whether Lean is spawned.
 
 ## Installation
 
-`cargo install proofsense --version 0.2.0` installs the native CLI. The
+`cargo install proofsense --version 0.2.1` installs the native CLI. The
 qualified Linux binary is also available from the release assets. A full live
 statement check still requires a separately configured Lean project; locator
 resolution and captured-fixture smoke tests need no Lean or model service.
@@ -354,6 +354,18 @@ this code path.
 ## Licence
 
 Apache-2.0.
+
+## Logical scope (0.2.1)
+
+Rebuild the Lean bridge from the 0.2.1 source when updating the CLI.
+The bridge now prints parentheses around implications, conjunctions,
+disjunctions, biconditionals and negations. For example, the conclusions
+`(P → Q) ∧ R` and `P → Q ∧ R` now read `((if P, then Q) and R)` and
+`(if P, then (Q and R))`. The two differ when P and R are false.
+
+The report schema remains `proofsense.report/2`. Regenerate captured
+records if you need the new wording. A change to the rendering also
+changes the declaration record hash.
 
 ## Evidence admission (0.2.0)
 
