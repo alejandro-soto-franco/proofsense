@@ -1,0 +1,46 @@
+% Build with pdflatex, then run pdftocairo -png -singlefile -scale-to 1500 on the PDF.
+\documentclass[11pt,tikz,border=5pt]{standalone}
+\usepackage{amsmath,amssymb}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ResearchBlue}{HTML}{2F5D9E}
+\definecolor{ResearchOrange}{HTML}{B25421}
+\definecolor{ResearchGrid}{HTML}{DEE4EB}
+\begin{document}
+\begin{tikzpicture}[x=1pt,y=1pt,line cap=round,line join=round,
+  every node/.style={text=black,inner sep=1pt},
+  title/.style={font=\bfseries\large},
+  arrow/.style={-{Stealth[length=5pt,width=4pt]},line width=1pt},
+  dark/.style={draw=ResearchBlue,line width=1.25pt},
+  warm/.style={draw=ResearchOrange,line width=1.25pt}]
+\path[use as bounding box] (0,0) rectangle (270,184);
+
+\node[title] at (135,173) {One implication changes scope};
+\node at (135,151) {$A=(P\to Q)\land R\qquad B=P\to(Q\land R)$};
+\foreach \c in {0,2}{
+  \fill[ResearchOrange!12,rounded corners=3pt] ({27+27*\c},37) rectangle ++(22,99);
+}
+\foreach \row/\label in {0/P,1/Q,2/R,3/A,4/B}
+  \node at (12,{126-18*\row-7*(\row>2)}) {$\label$};
+\draw[black,thin] (2,77) -- (261,77);
+\foreach \i in {0,...,7}{
+  \pgfmathtruncatemacro{\p}{int(\i/4)}
+  \pgfmathtruncatemacro{\q}{mod(int(\i/2),2)}
+  \pgfmathtruncatemacro{\r}{mod(\i,2)}
+  \pgfmathtruncatemacro{\a}{max(1-\p,\q)*\r}
+  \pgfmathtruncatemacro{\b}{max(1-\p,\q*\r)}
+  \foreach \row/\val in {0/\p,1/\q,2/\r,3/\a,4/\b}{
+    \coordinate (m) at ({38+27*\i},{126-18*\row-7*(\row>2)});
+    \ifnum\val=1 \fill[ResearchBlue] (m) circle (4pt);
+    \else \draw[black,line width=.85pt] (m) circle (3.5pt);\fi
+  }
+  \ifnum\a<\b \node at ({38+27*\i},32) {$\uparrow$};\fi
+}
+\fill[ResearchBlue] (31,12) circle (4pt);
+\node[right] at (38,12) {True};
+\draw[line width=.85pt] (85,12) circle (3.5pt);
+\node[right] at (92,12) {False};
+\node at (193,12) {$A\Rightarrow B,\qquad B\nRightarrow A$};
+\end{tikzpicture}
+\end{document}

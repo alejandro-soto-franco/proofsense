@@ -1,46 +1,25 @@
 # proofsense
 
-proofsense checks that a Lean 4 declaration states the theorem it cites, and
-reports how the two stand to each other.
+![Lean 4 · Theorem review](https://img.shields.io/badge/Lean%204-Theorem%20review-26675f?style=flat-square)
 
-Formal verification establishes that a proof proves its statement. It
-establishes nothing about whether that statement is the theorem the author says
-it is, and that second link is where a formalisation goes wrong: a hypothesis
-silently strengthened, a step citing a lemma the source never states, or an
-inequality with the wrong direction. Lean answers "does this typecheck".
-proofsense records reviewable evidence about whether the cited literature supports the claim. An evidence-grade relation is not a kernel proof.
+A Lean proof can typecheck after a hypothesis has grown stronger than the one in the paper. Proofsense compares the declaration with the cited passage in both directions. Its report records the evidence for each judgement. A reviewer still has to decide whether the citation supports the theorem.
 
-## Separating the generator from the judge
+[Installation](#installation) · [Usage](#usage) · [Guarantees and limits](#guarantees-and-limits)
 
-The obvious way to build this is to ask a model whether a Lean declaration
-matches a paper. That fails for a reason no amount of prompting fixes: the model
-produces both the reading of the Lean and the verdict. A misreading paired
-with a confirming verdict is indistinguishable from a correct pair.
+<img src="docs/readme/logical-scope.png" width="610" alt="The two readings disagree exactly when P and R are both false. The first statement implies the second.">
 
-proofsense splits the two.
+Moving the parentheses weakens the statement in two of the eight truth assignments. See [logical scope](#logical-scope-021). [Figure source](docs/readme/logical-scope.tex)
 
-The English rendering of a declaration is produced by `verbalizeType : Expr →
-MetaM String`, a deterministic fold over the declaration's own type expression
-inside `MetaM`. One canonical reading per head symbol, drawn from a small trusted
-reading table. Any subterm no rule matches is rendered verbatim through
-`ppExpr`. Unmatched subterms fall back to Lean's pretty printer. The resulting English is
-mechanically generated; semantic equivalence to the type is not itself proved. It is pure metaprogramming, with no network and no model involved.
+## How the comparison works
 
-The fold keeps every binder to which the statement refers. A `Prop` hypothesis
-reads as an implication only when the body does not mention it; when the body
-projects out of it, the hypothesis is named instead. No identifier appears in
-the English without having been introduced.
+`verbalizeType` reads the Lean expression directly. A table assigns a reading to each recognised head symbol. Other terms pass through Lean’s pretty printer. A dependent hypothesis keeps its name if the conclusion refers to it.
 
-The judge therefore never writes the claim. It only decides whether the source
-supports a claim derived mechanically from the term under check. A wrong
-judgement stays a wrong judgement; it cannot become a wrong reading of the Lean.
+The judge sees the resulting text and the source passage. It answers two questions independently.
 
-The judge is never asked for the relation directly. It answers one direction
-at a time: does the passage entail the declaration, and, as a separate call,
-does the declaration entail the passage. proofsense derives the relation from
-the two answers. Asking for the relation directly lets a single call report
-"matches" for a declaration that quietly assumes more than the source gives,
-which is the case a binary verdict has no way to express.
+1. Does the passage imply the declaration?
+2. Does the declaration imply the passage?
+
+An added hypothesis can change just one answer. The report keeps both answers so that a reviewer can see which implication needs attention. The translation into English has no proof of semantic equivalence.
 
 ## Pipeline
 
@@ -78,13 +57,11 @@ therefore never the lenient one.
 The two directional answers give four relations, and a fifth for an answer below
 the judge's confidence floor:
 
-| Relation | Meaning |
-|---|---|
-| `equivalent` | each entails the other: the declaration states the cited result |
-| `decl_specialises` | the source entails the declaration only: a special case of the cited result |
-| `decl_exceeds` | the declaration entails the source only: it claims more than the source supports |
-| `divergent` | neither direction is entailed |
-| `undetermined` | a direction came back below the confidence floor |
+- `equivalent` · each entails the other: the declaration states the cited result
+- `decl_specialises` · the source entails the declaration only: a special case of the cited result
+- `decl_exceeds` · the declaration entails the source only: it claims more than the source supports
+- `divergent` · neither direction is entailed
+- `undetermined` · a direction came back below the confidence floor
 
 The same relation classifies differently under each claim. That is why
 the claim is recorded at all:
@@ -107,13 +84,11 @@ present itself as weak evidence.
 Every warrant is labelled with exactly how strong its check was. A rung that
 overstates what was checked is never assigned; this is a hard requirement.
 
-| Rung | Meaning |
-|---|---|
-| `Bare` | A citation only. The locator resolved to no passage. |
-| `Targeted` | The locator resolved and a relation was derived, and the relation falls short of what the warrant claims. A defect accompanies it in every case except `undetermined`. |
-| `Entailed` | The derived relation supports the claim: `equivalent` under either claim, or `decl_specialises` under `follows_from`. |
-| `EntailedFormal` | The passage was re-autoformalised and checked for equivalence. Still not unconditional: two-statement equivalence is undecidable in general. |
-| `Discharged` | A Lean proof of the declaration exists, and the English is generated from a kernel-checked term. |
+- `Bare` · A citation only. The locator resolved to no passage.
+- `Targeted` · The locator resolved and a relation was derived, and the relation falls short of what the warrant claims. A defect accompanies it in every case except `undetermined`.
+- `Entailed` · The derived relation supports the claim: `equivalent` under either claim, or `decl_specialises` under `follows_from`.
+- `EntailedFormal` · The passage was re-autoformalised and checked for equivalence. Still not unconditional: two-statement equivalence is undecidable in general.
+- `Discharged` · A Lean proof of the declaration exists, and the English is generated from a kernel-checked term.
 
 ### Rungs currently reached
 
@@ -367,7 +342,7 @@ The report schema remains `proofsense.report/2`. Regenerate captured
 records if you need the new wording. A change to the rendering also
 changes the declaration record hash.
 
-## Evidence admission (0.2.0)
+## Evidence checks in 0.2.0
 
 The native core now rejects ambiguous locators and duplicate source identities,
 matches captured or live declaration names to the actual warrant, and hashes
